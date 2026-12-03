@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,11 +17,15 @@ using ImageViewer.Models;
 using ImageViewer.Services;
 using ImageViewer.Utilities;
 using ImageViewer.ViewModels;
+using Microsoft.Win32;
 
 namespace ImageViewer.Views
 {
-    /// <summary>缩放、平移、视口交互与解码器菜单（MainWindow 的部分类，拆分只为可读性）。</summary>
-    public partial class MainWindow
+    /// <summary>
+    /// 主窗口：只负责呈现与交互（缩放、平移、全屏、快捷键），
+    /// 浏览状态交给 MainViewModel，解码/缓存交给服务层。
+    /// </summary>
+    public partial class MainWindow : Window
     {
         // ------------------------------------------------------------------ 缩放与平移
 
