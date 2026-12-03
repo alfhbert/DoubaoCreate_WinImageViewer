@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PxvDecoder</AssemblyName>
+    <RootNamespace>PxvDecoder</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>示例解码器插件：为查看器增加 .pxv 格式支持</Description>
+    <!-- 插件是库：由主程序在运行时通过反射加载 -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ImageViewer.DecoderContracts\ImageViewer.DecoderContracts.csproj">
+      <!-- 契约程序集由主程序提供，插件不必自带一份，避免版本冲突 -->
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>
