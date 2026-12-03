@@ -386,3 +386,321 @@ namespace ImageViewer.Views
                 _suppressThumbSelection = false;
             }
         }
+
+        // ------------------------------------------------------------------ 拖放与快捷键
+
+        private void OnWindowDragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = HasDroppableFile(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private async void OnWindowDrop(object sender, DragEventArgs e)
+        {
+            string path = FirstDroppedFile(e.Data);
+            if (path == null)
+            {
+                return;
+            }
+
+            await OpenPathSafeAsync(path);
+        }
+
+        private bool HasDroppableFile(IDataObject data)
+        {
+            return FirstDroppedFile(data) != null;
+        }
+
+        private string FirstDroppedFile(IDataObject data)
+        {
+            if (data == null || !data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return null;
+            }
+
+            string[] paths = data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null)
+            {
+                return null;
+            }
+
+            foreach (string path in paths)
+            {
+                try
+                {
+                    if (File.Exists(path) && (_catalog.IsSupported(path) || _catalog.NeedsExternalCodec(path)))
+                    {
+                        return path;
+                    }
+                }
+                catch
+                {
+                    // 跳过无法访问的拖放项
+                }
+            }
+
+            return null;
+        }
+
+        private async void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+            bool shift = Keyboard.Modifiers == ModifierKeys.Shift;
+
+            switch (e.Key)
+            {
+                case Key.Left:
+                    e.Handled = true;
+                    await _vm.PreviousAsync();
+                    break;
+
+                case Key.Right:
+                case Key.Space:
+                    e.Handled = true;
+                    await _vm.NextAsync();
+                    break;
+
+                case Key.Home:
+                    e.Handled = true;
+                    await GoToIndexAsync(0);
+                    break;
+
+                case Key.End:
+                    e.Handled = true;
+                    await GoToIndexAsync(_vm.Entries.Count - 1);
+                    break;
+
+                case Key.Add:
+                case Key.OemPlus:
+                    e.Handled = true;
+                    OnZoomInClick(sender, e);
+                    break;
+
+                case Key.Subtract:
+                case Key.OemMinus:
+                    e.Handled = true;
+                    OnZoomOutClick(sender, e);
+                    break;
+
+                case Key.D0:
+                case Key.NumPad0:
+                    e.Handled = true;
+                    FitToWindow();
+                    break;
+
+                case Key.D1:
+                case Key.NumPad1:
+                    e.Handled = true;
+                    await ShowActualSizeAsync();
+                    break;
+
+                case Key.R:
+                    e.Handled = true;
+                    Rotate(shift ? -1 : 1);
+                    break;
+
+                case Key.F:
+                    e.Handled = true;
+                    OnFlipClick(sender, e);
+                    break;
+
+                case Key.D:
+                    e.Handled = true;
+                    ShowDecoderSummary();
+                    break;
+
+                case Key.F11:
+                    e.Handled = true;
+                    ToggleFullscreen();
+                    break;
+
+                case Key.Escape:
+                    e.Handled = true;
+                    if (_fullscreen)
+                    {
+                        ToggleFullscreen();
+                    }
+                    else if (InfoPanel.Visibility == Visibility.Visible)
+                    {
+                        InfoPanel.Visibility = Visibility.Collapsed;
+                    }
+                    break;
+
+                case Key.S:
+                    if (!ctrl)
+                    {
+                        e.Handled = true;
+                        ToggleSlideshow();
+                    }
+
+                    break;
+
+                case Key.I:
+                    if (!ctrl)
+                    {
+                        e.Handled = true;
+                        OnInfoClick(sender, e);
+                    }
+
+                    break;
+
+                case Key.T:
+                    if (!ctrl)
+                    {
+                        e.Handled = true;
+                        OnThumbsClick(sender, e);
+                    }
+
+                    break;
+
+                case Key.O:
+                    if (ctrl)
+                    {
+                        e.Handled = true;
+                        await ShowOpenDialogAsync();
+                    }
+
+                    break;
+
+                case Key.C:
+                    if (ctrl)
+                    {
+                        e.Handled = true;
+                        CopyCurrentPath();
+                    }
+
+                    break;
+            }
+        }
+
+        private async Task GoToIndexAsync(int index)
+        {
+            if (index < 0 || index >= _vm.Entries.Count)
+            {
+                return;
+            }
+
+            await _vm.GoToAsync(index);
+        }
+
+        // ------------------------------------------------------------------ 右键菜单
+
+        private void OnCopyPathClick(object sender, RoutedEventArgs e)
+        {
+            CopyCurrentPath();
+        }
+
+        private void CopyCurrentPath()
+        {
+            ImageEntry entry = _vm.CurrentEntry;
+            if (entry == null)
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(entry.Path);
+                TxtToast.Text = "已复制路径：" + entry.FileName;
+                ToastHost.Visibility = Visibility.Visible;
+                _toastTimer.Stop();
+                _toastTimer.Interval = TimeSpan.FromSeconds(3);
+                _toastTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("复制到剪贴板失败：" + ex.Message);
+            }
+        }
+
+        private void OnRevealInExplorerClick(object sender, RoutedEventArgs e)
+        {
+            ImageEntry entry = _vm.CurrentEntry;
+            if (entry == null)
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start("explorer.exe", "/select,\"" + entry.Path + "\"");
+            }
+            catch (Exception ex)
+            {
+                LogService.Warn("打开资源管理器失败：" + ex.Message);
+            }
+        }
+
+        private void OnBackgroundBlackClick(object sender, RoutedEventArgs e)
+        {
+            ApplyBackground("#FF000000");
+        }
+
+        private void OnBackgroundGrayClick(object sender, RoutedEventArgs e)
+        {
+            ApplyBackground("#FF383838");
+        }
+
+        private void OnBackgroundWhiteClick(object sender, RoutedEventArgs e)
+        {
+            ApplyBackground("#FFFFFFFF");
+        }
+
+        private void ApplyBackground(string colorText)
+        {
+            Viewport.Background = CreateBrush(colorText);
+            _state.BackgroundColor = colorText;
+        }
+
+        // ------------------------------------------------------------------ 显示器信息
+
+        private const int MonitorDefaultToNearest = 2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size;
+            public NativeRect Monitor;
+            public NativeRect Work;
+            public uint Flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr handle, int flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr handle);
+
+        /// <summary>窗口所在显示器的缩放比。GetDpiForWindow 在窗口刚创建时就能给出正确值，
+        /// 而 VisualTreeHelper.GetDpi 要等到首次合成之后。</summary>
+        private static double GetWindowDpiScale(IntPtr handle)
+        {
+            try
+            {
+                uint dpi = GetDpiForWindow(handle);
+                if (dpi >= 48)
+                {
+                    return dpi / 96d;
+                }
+            }
+            catch
+            {
+                // 老系统没有该 API，退化为 1
+            }
+
+            return 1d;
+        }
+    }
+}
