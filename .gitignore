@@ -1,7 +1,10 @@
+# Build outputs
 bin/
 obj/
+[Bb]in/
+[Oo]bj/
 dist/
 pack/
-.vs/
 *.user
 *.suo
+.vs/
